@@ -150,28 +150,34 @@ function S.EndNight(verbose)
 end
 
 -- Starts tracking by itself when you are in a raid group inside a raid.
--- "Is this a <guild> raid?" when a new raid night would start. Yes records it;
--- No leaves that raid alone for the rest of the night.
+-- "Is this a <guild> raid?" is asked as soon as you join a raid group (or log
+-- in already in one). The answer holds for that raid group: Yes records every
+-- raid you enter with it, No records none. Leaving the raid group, or 12 hours
+-- passing, forgets the answer.
 local asking       -- true while the question is up, so it isn't asked twice
-local askedRaid    -- the raid the question is about
+local wasInRaid = false
+local AutoCheck
+
+local function Answer()
+	local a = S.db.groupAnswer
+	if a and time() - a.t < NIGHT_LENGTH then return a.yes end
+	return nil
+end
 
 StaticPopupDialogs["SHATTENDANCE_GUILDRAID"] = {
 	text = "%s",
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function()
-		local raid = askedRaid
-		askedRaid = nil
-		if raid then S.StartNight(raid, false) end
+		S.db.groupAnswer = { yes = true, t = time() }
+		S.Print("recording this raid group's raids.")
+		AutoCheck()
 	end,
 	OnCancel = function(_, reason)
-		local raid = askedRaid
-		askedRaid = nil
 		-- only a real No counts; the box closing any other way asks again later
-		if raid and reason ~= "timeout" and reason ~= "override" then
-			S.db.skipRaid = { raid = raid, t = time() }
-			S.Print("not recording " .. raid .. " tonight. /shatt start records it after all.")
-		end
+		if reason == "timeout" or reason == "override" then return end
+		S.db.groupAnswer = { yes = false, t = time() }
+		S.Print("not recording this raid group. /shatt start records a raid after all.")
 	end,
 	OnHide = function() asking = nil end,
 	timeout = 0,
@@ -179,21 +185,35 @@ StaticPopupDialogs["SHATTENDANCE_GUILDRAID"] = {
 	exclusive = 1,
 }
 
-local function AskGuildRaid(raid)
+local function AskGuildRaid()
 	if asking then return end
 	asking = true
-	askedRaid = raid
 	local guild = IsInGuild and IsInGuild() and GetGuildInfo("player")
 	local text
 	if guild then
-		text = "Is this a <" .. guild .. "> raid?\n\n" .. raid .. "\n\nYes records attendance for it."
+		text = "Is this a <" .. guild .. "> raid?"
 	else
-		text = "Is this a guild raid?\n\n" .. raid .. "\n\nYes records attendance for it."
+		text = "Is this a guild raid?"
 	end
+	local raid = S.CurrentRaidZone()
+	if raid then text = text .. "\n\n" .. raid end
+	text = text .. "\n\nYes records attendance for this raid group."
 	StaticPopup_Show("SHATTENDANCE_GUILDRAID", text)
 end
 
-local function AutoCheck()
+-- called when the raid group may have changed: ask on joining, forget on leaving
+local function GroupCheck()
+	if not S.db then return end
+	if InRaidGroup() then
+		wasInRaid = true
+		if S.db.autoTrack and S.db.askFirst and Answer() == nil and not S.ActiveNight() then AskGuildRaid() end
+	elseif wasInRaid then
+		wasInRaid = false
+		S.db.groupAnswer = nil
+	end
+end
+
+AutoCheck = function()
 	if not S.db then return end
 	ExpireNight()
 	if not S.db.autoTrack or not InRaidGroup() then return end
@@ -212,19 +232,20 @@ local function AutoCheck()
 		-- officer through sync): carry on without asking
 		if last and time() - last.t < NIGHT_LENGTH then
 			S.StartNight(raid, false)
-		elseif S.db.askFirst then
-			AskGuildRaid(raid)
-		else
+		elseif not S.db.askFirst or Answer() == true then
 			S.StartNight(raid, false)
+		elseif Answer() == nil then
+			AskGuildRaid()
 		end
 	else
 		S.TakeAttendance(false)
 	end
 end
 
-S.On("PLAYER_ENTERING_WORLD", function() S.After(3, AutoCheck) end)
+S.On("PLAYER_ENTERING_WORLD", function() S.After(3, function() GroupCheck(); AutoCheck() end) end)
 S.On("ZONE_CHANGED_NEW_AREA", function() S.After(1, AutoCheck) end)
 S.On("RAID_ROSTER_UPDATE", function()
+	GroupCheck()
 	if S.ActiveNight() then S.TakeAttendance(false) else AutoCheck() end
 end)
 
