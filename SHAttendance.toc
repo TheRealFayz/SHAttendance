@@ -1,0 +1,13 @@
+## Interface: 11200
+## Title: SHAttendance
+## Notes: Raid attendance: counts how many of each raid every player has attended, with a loot requirement and a reset after missed raids.
+## Author: Fayz
+## SavedVariables: SHAttendanceDB
+
+Core.lua
+Attendance.lua
+Tracker.lua
+Sync.lua
+Accounts.lua
+UI.lua
+Minimap.lua
