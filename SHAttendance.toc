@@ -2,6 +2,7 @@
 ## Title: SHAttendance
 ## Notes: Raid attendance: counts how many of each raid every player has attended, with a loot requirement and a reset after missed raids.
 ## Author: Fayz
+## Version: 1.1
 ## SavedVariables: SHAttendanceDB
 
 Core.lua

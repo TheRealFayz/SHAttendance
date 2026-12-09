@@ -15,6 +15,11 @@
 --   A  a player's count was set by hand (or cleared).
 --   R  "I am answering this summary", so others don't answer it too.
 --   C  the guild master's settings: which ranks share, and the loot rule.
+--   H  "hello, I have the guild master's settings from version X". Sent at
+--      login by everyone, even ranks that don't share yet, so the guild
+--      master can send newer settings to someone who missed them.
+--   P  /shatt ping: everyone with the addon answers with
+--   Q  their version, rank and whether they are sharing.
 --
 -- Two records of the same raid night (from two officers) become one: the
 -- earliest start time is kept and everyone either of them saw is present.
@@ -130,13 +135,30 @@ local function Queue(msg)
 	table.insert(queue, msg)
 end
 
+-- for H, P and Q: sent even when this rank doesn't share yet
+local function QueueAlways(msg)
+	table.insert(queue, "!" .. msg)
+end
+
+-- what came in and what was turned away, for /shatt debug
+S.syncStats = { got = 0, used = 0, dropped = {}, last = {} }
+local function Drop(reason)
+	S.syncStats.dropped[reason] = (S.syncStats.dropped[reason] or 0) + 1
+end
+
 S.AddTick(function(elapsed)
 	if table.getn(queue) == 0 then return end
 	sendClock = sendClock + elapsed
 	if sendClock < SEND_EVERY then return end
 	sendClock = 0
 	local msg = table.remove(queue, 1)
-	if S.SyncActive() then SendAddonMessage(PREFIX, msg, "GUILD") end
+	if string.sub(msg, 1, 1) == "!" then
+		if S.db and S.db.syncOn and IsInGuild and IsInGuild() and SendAddonMessage then
+			SendAddonMessage(PREFIX, string.sub(msg, 2), "GUILD")
+		end
+	elseif S.SyncActive() then
+		SendAddonMessage(PREFIX, msg, "GUILD")
+	end
 end)
 
 -- short codes for the known raids keep messages small
@@ -254,7 +276,7 @@ function S.SendSummary()
 end
 
 local function SendSettings()
-	if not S.IsGuildMaster() or not S.SyncActive() then return end
+	if not S.IsGuildMaster() or not S.db.syncOn then return end
 	sentSettings = GetTime()
 	local db = S.db
 	Queue("C^" .. (db.syncVersion or 0) .. "^" .. (db.syncRanks or "0") .. "^"
@@ -378,7 +400,7 @@ end
 
 local function OnSummary(sender, parts)
 	local theirVersion = tonumber(parts[2]) or 0
-	if S.IsGuildMaster() and theirVersion < (S.db.syncVersion or 0) and GetTime() - sentSettings > 60 then
+	if S.IsGuildMaster() and theirVersion < (S.db.syncVersion or 0) and GetTime() - sentSettings > 10 then
 		SendSettings()
 	end
 	local theirs = {}
@@ -432,6 +454,8 @@ local function OnSettings(sender, parts)
 	db.useMissReset = (parts[6] == "1")
 	db.missReset = tonumber(parts[7]) or db.missReset
 	TouchRules()
+	-- our rank may share now: catch up with the guild right away
+	if S.SyncActive() then S.After(2 + math.random() * 3, S.SendSummary) end
 	S.UIChanged()
 end
 
@@ -439,17 +463,46 @@ S.On("CHAT_MSG_ADDON", function(prefix)
 	if prefix ~= PREFIX or arg3 ~= "GUILD" then return end
 	local msg, sender = arg2, arg4
 	if not S.db or not sender or sender == UnitName("player") then return end
-	if not S.db.syncOn then return end
+	local stats = S.syncStats
+	stats.got = stats.got + 1
+	table.insert(stats.last, sender .. ": " .. string.sub(msg or "", 1, 40))
+	if table.getn(stats.last) > 5 then table.remove(stats.last, 1) end
+	if not S.db.syncOn then Drop("sharing is off here"); return end
 	local rank = rankOf[sender]
 	if rank == nil then
+		Drop("sender not in the guild roster yet")
 		AskRoster()   -- someone new; their rank shows after the next roster update
 		return
 	end
 	local parts = Split(msg or "", "^")
 	local kind = parts[1]
 	-- the guild master's settings say who may share, so they are always read
-	if kind == "C" then OnSettings(sender, parts); return end
-	if not RankAllowed(rank) or not S.SyncActive() then return end
+	if kind == "C" then OnSettings(sender, parts); stats.used = stats.used + 1; return end
+	if kind == "H" then
+		local v = tonumber(parts[2]) or 0
+		if S.IsGuildMaster() and v < (S.db.syncVersion or 0) and GetTime() - sentSettings > 10 then SendSettings() end
+		stats.used = stats.used + 1
+		return
+	end
+	if kind == "P" then
+		local ranks = S.GuildRanks()
+		local mine = S.MyRank()
+		local rname = (mine and ranks[mine + 1] and ranks[mine + 1].name) or "?"
+		QueueAlways("Q^" .. S.VERSION .. "^" .. rname .. "^" .. (S.SyncActive() and "1" or "0") .. "^" .. (S.db.syncVersion or 0))
+		stats.used = stats.used + 1
+		return
+	end
+	if kind == "Q" then
+		local on = (parts[4] == "1") and "|cff40ff40sharing|r" or "|cffff6060not sharing (rank not picked)|r"
+		local v = tonumber(parts[5]) or 0
+		local settings = (v == (S.db.syncVersion or 0)) and "settings up to date" or ("|cffff6060settings out of date|r")
+		S.Print(S.ColoredName(sender) .. ": v" .. (parts[2] or "?") .. ", " .. (parts[3] or "?") .. ", " .. on .. ", " .. settings)
+		stats.used = stats.used + 1
+		return
+	end
+	if not RankAllowed(rank) then Drop("sender's rank doesn't share"); return end
+	if not S.SyncActive() then Drop("my rank doesn't share"); return end
+	stats.used = stats.used + 1
 	S.syncPeers[sender] = time()
 
 	if kind == "S" then
@@ -493,6 +546,7 @@ end)
 S.On("PLAYER_LOGIN", function()
 	S.After(8, AskRoster)
 	S.After(25, function()
+		QueueAlways("H^" .. (S.db.syncVersion or 0))
 		SendSettings()
 		S.SendSummary()
 	end)
@@ -506,12 +560,52 @@ S.AddTick(function(elapsed)
 	checkClock = checkClock + elapsed
 	if checkClock < 300 then return end
 	checkClock = 0
-	if not S.db or not S.SyncActive() or lastSummary == 0 then return end
-	if GetTime() - lastSummary > 1800 or Digest() ~= lastDigest then
+	if not S.db or not S.SyncActive() then return end
+	if lastSummary == 0 or GetTime() - lastSummary > 1800 or Digest() ~= lastDigest then
 		AskRoster()
 		S.SendSummary()
 	end
 end)
+
+function S.SyncPing()
+	if not IsInGuild or not IsInGuild() or not SendAddonMessage then
+		S.Print("you are not in a guild.")
+		return
+	end
+	if not S.db.syncOn then
+		S.Print("sharing is off on this character (Guild sync tab).")
+		return
+	end
+	AskRoster()
+	S.Print("asking the guild who has SHAttendance... answers show here in a few seconds.")
+	QueueAlways("P")
+end
+
+function S.SyncDebug()
+	local ranks = S.GuildRanks()
+	local mine = S.MyRank()
+	local known = 0
+	for _ in pairs(rankOf) do known = known + 1 end
+	local set = S.SyncRankSet()
+	local shared = {}
+	for i = 1, table.getn(ranks) do
+		if set[ranks[i].index] then table.insert(shared, ranks[i].name) end
+	end
+	S.Print("version " .. S.VERSION .. ", in guild: " .. tostring(IsInGuild and IsInGuild() and true or false)
+		.. ", SendAddonMessage: " .. tostring(SendAddonMessage ~= nil))
+	S.Print("my rank: " .. tostring(mine) .. " (" .. ((mine and ranks[mine + 1] and ranks[mine + 1].name) or "?") .. ")"
+		.. ", guild master: " .. tostring(S.IsGuildMaster()))
+	S.Print("sharing on: " .. tostring(S.db.syncOn) .. ", my rank shares: " .. tostring(S.SyncActive())
+		.. ", settings version: " .. tostring(S.db.syncVersion or 0))
+	S.Print("ranks that share: " .. table.concat(shared, ", "))
+	S.Print("guild members known: " .. known .. ", waiting to send: " .. table.getn(queue))
+	local stats = S.syncStats
+	local why = {}
+	for reason, n in pairs(stats.dropped) do table.insert(why, reason .. " x" .. n) end
+	S.Print("messages received: " .. stats.got .. ", used: " .. stats.used
+		.. ((table.getn(why) > 0) and (", turned away: " .. table.concat(why, "; ")) or ""))
+	for i = 1, table.getn(stats.last) do S.Print("  " .. stats.last[i]) end
+end
 
 function S.SyncNow()
 	AskRoster()

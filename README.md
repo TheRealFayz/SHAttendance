@@ -87,6 +87,8 @@ While in a raid, hovering a player shows their count for that raid on their tool
 | `/shatt remove <name>` | Take a player off tonight's raid night |
 | `/shatt check <name>` | Show a player's count for every raid |
 | `/shatt report [raid]` | Post who can roll in raid chat |
+| `/shatt ping` | List guild members who have the addon, and whether they are sharing |
+| `/shatt debug` | Show guild sync details, for troubleshooting |
 
 Raid names can be short: `bwl`, `mc`, `ony`, `zg`, `aq20`, `aq40`, `es`, `naxx`.
 

@@ -8,6 +8,7 @@ local S = SHAttendance
 
 S.MEDIA = "Interface\\AddOns\\SHAttendance\\Textures\\"
 S.TAG = "|cff66ccffSHAttendance|r: "
+S.VERSION = "1.1"
 
 -- the shared SH logo is tinted green here, to tell this addon apart from the others
 function S.Tint(tex)
@@ -182,6 +183,8 @@ local function Help()
 	S.Print("  remove <name>      take a player off this raid night")
 	S.Print("  check <name>       show a player's counts for every raid")
 	S.Print("  report [raid]      post who meets the loot requirement in raid chat")
+	S.Print("  ping               see which guild members have the addon and are sharing")
+	S.Print("  debug              show guild sync details, for troubleshooting")
 	S.Print("Everything else is in the Settings tab of the window.")
 end
 
@@ -234,6 +237,10 @@ local function Run(msg)
 			local ok, why = S.SetCount(raid, name, n or "")
 			S.Print(ok and (raid .. ": " .. S.ProperName(name) .. " set to " .. ((n and n ~= "") and n or "the recorded count")) or why)
 		end
+	elseif cmd == "ping" then
+		S.SyncPing()
+	elseif cmd == "debug" then
+		S.SyncDebug()
 	elseif cmd == "sync" then
 		S.Print((S.SyncNow and S.SyncNow()) and "asked the guild for anything new" or "sharing is off, or your rank does not share")
 	elseif cmd == "check" then
