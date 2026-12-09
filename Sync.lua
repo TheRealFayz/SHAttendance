@@ -93,7 +93,7 @@ end
 
 -- can this client take part at all
 function S.SyncActive()
-	if not S.db or not S.db.syncOn then return false end
+	if not S.SharingOn() then return false end
 	if not IsInGuild or not IsInGuild() or not SendAddonMessage then return false end
 	return RankAllowed(S.MyRank())
 end
@@ -124,8 +124,17 @@ function S.GuildRosterKnown()
 end
 
 -- the guild master's settings are kept by everyone else and can't be changed there
+-- In a guild, only the guild master changes the loot rule and who shares;
+-- everyone else's addon follows theirs.
 function S.SettingsLocked()
-	return S.db.syncOn and IsInGuild and IsInGuild() and not S.IsGuildMaster() and (S.db.syncVersion or 0) > 0
+	return IsInGuild and IsInGuild() and not S.IsGuildMaster()
+end
+
+-- guild sharing is always on for members; only the guild master can turn it off for themselves
+function S.SharingOn()
+	if not S.db then return false end
+	if S.SettingsLocked() then return true end
+	return S.db.syncOn
 end
 
 -------------------------------------------------------------------------------
@@ -153,7 +162,7 @@ S.AddTick(function(elapsed)
 	sendClock = 0
 	local msg = table.remove(queue, 1)
 	if string.sub(msg, 1, 1) == "!" then
-		if S.db and S.db.syncOn and IsInGuild and IsInGuild() and SendAddonMessage then
+		if S.SharingOn() and IsInGuild and IsInGuild() and SendAddonMessage then
 			SendAddonMessage(PREFIX, string.sub(msg, 2), "GUILD")
 		end
 	elseif S.SyncActive() then
@@ -276,7 +285,7 @@ function S.SendSummary()
 end
 
 local function SendSettings()
-	if not S.IsGuildMaster() or not S.db.syncOn then return end
+	if not S.IsGuildMaster() or not S.SharingOn() then return end
 	sentSettings = GetTime()
 	local db = S.db
 	Queue("C^" .. (db.syncVersion or 0) .. "^" .. (db.syncRanks or "0") .. "^"
@@ -467,7 +476,7 @@ S.On("CHAT_MSG_ADDON", function(prefix)
 	stats.got = stats.got + 1
 	table.insert(stats.last, sender .. ": " .. string.sub(msg or "", 1, 40))
 	if table.getn(stats.last) > 5 then table.remove(stats.last, 1) end
-	if not S.db.syncOn then Drop("sharing is off here"); return end
+	if not S.SharingOn() then Drop("sharing is off here"); return end
 	local rank = rankOf[sender]
 	if rank == nil then
 		Drop("sender not in the guild roster yet")
@@ -572,7 +581,7 @@ function S.SyncPing()
 		S.Print("you are not in a guild.")
 		return
 	end
-	if not S.db.syncOn then
+	if not S.SharingOn() then
 		S.Print("sharing is off on this character (Guild sync tab).")
 		return
 	end
@@ -595,7 +604,7 @@ function S.SyncDebug()
 		.. ", SendAddonMessage: " .. tostring(SendAddonMessage ~= nil))
 	S.Print("my rank: " .. tostring(mine) .. " (" .. ((mine and ranks[mine + 1] and ranks[mine + 1].name) or "?") .. ")"
 		.. ", guild master: " .. tostring(S.IsGuildMaster()))
-	S.Print("sharing on: " .. tostring(S.db.syncOn) .. ", my rank shares: " .. tostring(S.SyncActive())
+	S.Print("sharing on: " .. tostring(S.SharingOn()) .. ", my rank shares: " .. tostring(S.SyncActive())
 		.. ", settings version: " .. tostring(S.db.syncVersion or 0))
 	S.Print("ranks that share: " .. table.concat(shared, ", "))
 	S.Print("guild members known: " .. known .. ", waiting to send: " .. table.getn(queue))

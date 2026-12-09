@@ -1176,6 +1176,7 @@ panel = syncPanel
 
 SectionLabel("Guild sync", -8)
 local syncCheck = Check("SHAttendanceSyncCheck", "Share raid nights with my guild", 20, -28, function(on)
+	if S.SettingsLocked() then S.UIChanged(); return end
 	S.db.syncOn = on
 	if on and S.SyncNow then S.SyncNow() end
 	S.UIChanged()
@@ -1213,7 +1214,8 @@ local function Ago(t)
 end
 
 local function RefreshSync()
-	syncCheck:SetChecked(S.db.syncOn and 1 or nil)
+	syncCheck:SetChecked(S.SharingOn() and 1 or nil)
+	if S.SettingsLocked() then syncCheck:Disable() else syncCheck:Enable() end
 	fileCheck:SetChecked(S.db.fileSync and 1 or nil)
 	if not S.FileSyncAvailable() then
 		fileNote:SetText(RED .. "Needs SuperWoW.|r Without it each account only sees its own records.")
@@ -1234,7 +1236,7 @@ local function RefreshSync()
 		local gname, rname = GetGuildInfo("player")
 		guildNote:SetText("Guild: |cffffffff" .. (gname or "?") .. "|r   Your rank: |cffffffff" .. (rname or "?") .. "|r")
 	end
-	if not S.db.syncOn then
+	if not S.SharingOn() then
 		activityNote:SetText("Sharing is off on this character.")
 	elseif inGuild and not S.SyncActive() then
 		activityNote:SetText(RED .. "Your rank does not share, so nothing is sent or received.|r")
@@ -1246,7 +1248,7 @@ local function RefreshSync()
 	if gm then
 		rankNote:SetText("You are the guild master. Everyone's addon follows the ranks you pick here, and your loot rule.")
 	elseif (S.db.syncVersion or 0) > 0 then
-		rankNote:SetText("Picked by the guild master. Only they can change these.")
+		rankNote:SetText("Picked by the guild master. Only they can change these, and the loot rule.")
 	else
 		rankNote:SetText("The guild master picks these. Until their addon shares a choice, the top two ranks share.")
 	end
