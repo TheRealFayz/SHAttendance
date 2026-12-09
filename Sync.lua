@@ -371,8 +371,9 @@ function S.MergeNight(raid, t, entries)
 	local changed = false
 	local night = S.MatchNight(raid, t)
 	if not night then
+		-- not marked ended: "ended" means you ended it here, so a raid
+		-- night started by another officer carries on here too
 		night = S.NewNight(raid, t)
-		night.closed = true
 		changed = true
 	elseif t < night.t then
 		-- keep the earliest start; stored "true" meant the old start time

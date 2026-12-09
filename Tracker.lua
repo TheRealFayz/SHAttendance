@@ -150,22 +150,48 @@ function S.EndNight(verbose)
 end
 
 -- Starts tracking by itself when you are in a raid group inside a raid.
--- true when most of the raid group is from your guild (or the guild roster isn't known)
-local function GuildRaid()
-	if not S.IsGuildMember or not IsInGuild or not IsInGuild() then return true end
-	local total, mine = 0, 0
-	for i = 1, GetNumRaidMembers() do
-		local name = GetRaidRosterInfo(i)
-		if name then
-			total = total + 1
-			if S.IsGuildMember(name) then mine = mine + 1 end
-		end
-	end
-	if mine <= 1 then return not S.GuildRosterKnown() end   -- only you: roster not loaded yet, or a pug
-	return mine * 2 >= total
-end
+-- "Is this a <guild> raid?" when a new raid night would start. Yes records it;
+-- No leaves that raid alone for the rest of the night.
+local asking       -- true while the question is up, so it isn't asked twice
+local askedRaid    -- the raid the question is about
 
-local pugWarned = {}
+StaticPopupDialogs["SHATTENDANCE_GUILDRAID"] = {
+	text = "%s",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		local raid = askedRaid
+		askedRaid = nil
+		if raid then S.StartNight(raid, false) end
+	end,
+	OnCancel = function(_, reason)
+		local raid = askedRaid
+		askedRaid = nil
+		-- only a real No counts; the box closing any other way asks again later
+		if raid and reason ~= "timeout" and reason ~= "override" then
+			S.db.skipRaid = { raid = raid, t = time() }
+			S.Print("not recording " .. raid .. " tonight. /shatt start records it after all.")
+		end
+	end,
+	OnHide = function() asking = nil end,
+	timeout = 0,
+	whileDead = 1,
+	exclusive = 1,
+}
+
+local function AskGuildRaid(raid)
+	if asking then return end
+	asking = true
+	askedRaid = raid
+	local guild = IsInGuild and IsInGuild() and GetGuildInfo("player")
+	local text
+	if guild then
+		text = "Is this a <" .. guild .. "> raid?\n\n" .. raid .. "\n\nYes records attendance for it."
+	else
+		text = "Is this a guild raid?\n\n" .. raid .. "\n\nYes records attendance for it."
+	end
+	StaticPopup_Show("SHATTENDANCE_GUILDRAID", text)
+end
 
 local function AutoCheck()
 	if not S.db then return end
@@ -182,14 +208,15 @@ local function AutoCheck()
 		-- a raid night deleted tonight (a pug) isn't started again by itself
 		local skip = S.db.skipRaid
 		if skip and skip.raid == raid and time() - skip.t < NIGHT_LENGTH then return end
-		if S.db.skipPugs and not GuildRaid() then
-			if not pugWarned[raid] or GetTime() - pugWarned[raid] > 600 then
-				pugWarned[raid] = GetTime()
-				S.Print("not tracking " .. raid .. ": less than half the raid is from your guild. Use /shatt start to track it anyway.")
-			end
-			return
+		-- tonight's raid night already going (from earlier, or from another
+		-- officer through sync): carry on without asking
+		if last and time() - last.t < NIGHT_LENGTH then
+			S.StartNight(raid, false)
+		elseif S.db.askFirst then
+			AskGuildRaid(raid)
+		else
+			S.StartNight(raid, false)
 		end
-		S.StartNight(raid, false)
 	else
 		S.TakeAttendance(false)
 	end

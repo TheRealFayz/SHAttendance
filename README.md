@@ -27,7 +27,7 @@ Nothing needs to be done in most cases. When you enter a raid with a raid group,
 - A raid night ends by itself after 12 hours, or when you end it on the **Raid night** tab.
 - Someone on the bench who is not in the group can be added by name.
 - With **Only count players inside** on, players in the group but outside the raid are left out.
-- With **Skip pugs** on (the default), a raid night doesn't start by itself when less than half the raid group is from your guild. `/shatt start` still tracks it.
+- When a new raid night would start, a box asks **Is this a <your guild> raid?** Yes records it. No leaves that raid alone for the rest of the night (`/shatt start` records it after all). Going back in later that night, or joining a raid night another officer already started, doesn't ask again. The question can be turned off in Settings.
 
 Anyone running the addon in the raid records it. With guild sync on, every officer's records are combined.
 

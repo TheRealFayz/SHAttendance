@@ -1114,7 +1114,7 @@ local minimapCheck = Check("SHAttendanceMinimapCheck", "Minimap button", 190, -2
 	S.db.minimapHidden = not on
 	if S.UpdateMinimapButton then S.UpdateMinimapButton() end
 end)
-local pugCheck = Check("SHAttendancePugCheck", "Skip pugs (less than half the raid from my guild)", 20, -250, function(on) S.db.skipPugs = on end)
+local askCheck = Check("SHAttendanceAskCheck", "Ask \"Is this a guild raid?\" before recording", 20, -250, function(on) S.db.askFirst = on end)
 
 SectionLabel("Selected raid", -294)
 Button("SHAttendanceReport", "Post to raid chat", 20, -316, 130, function() S.PostReport(S.selected) end)
@@ -1159,7 +1159,7 @@ local function RefreshSettings()
 	ruleNote:SetText(rule)
 	autoCheck:SetChecked(S.db.autoTrack and 1 or nil)
 	insideCheck:SetChecked(S.db.insideOnly and 1 or nil)
-	pugCheck:SetChecked(S.db.skipPugs and 1 or nil)
+	askCheck:SetChecked(S.db.askFirst and 1 or nil)
 	tooltipCheck:SetChecked(S.db.tooltip and 1 or nil)
 	minimapCheck:SetChecked(not S.db.minimapHidden and 1 or nil)
 end
