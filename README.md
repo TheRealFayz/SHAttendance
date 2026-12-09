@@ -51,7 +51,8 @@ Raid nights are shared with guild members who have the addon, over the hidden gu
 - Players added, taken off, or raid nights deleted are shared too, and a deleted raid night doesn't come back from someone else's copy.
 - It syncs by itself. At login, and every few minutes after a change, the addon sends a one-line summary. Anyone whose records differ sends only the missing raids, so both sides end up with everything. During a raid, new players are shared as they are marked present.
 - Until the guild master's addon has shared a choice, the top two ranks (guild master and the rank below) share.
-- Each character can turn sharing off on the same tab.
+- Only the guild master can change these settings. Everyone else follows them, and guild sharing stays on for them.
+- If someone didn't update, the guild master can press **Sync now** on the Guild sync tab. It sends the settings and every raid night to everyone online, and has them send back anything only they have.
 
 ## More than one account
 
@@ -66,7 +67,7 @@ Open the window with the minimap button or `/shatt`. Pick a raid from the dropdo
 - **Attendance**: everyone who has come to the raid, with their count. Players who can roll are listed first. Hover a player for their history: raid nights attended, missed in a row and a mark for each of the last raid nights.
 - **Raid night**: who is here tonight, with buttons to take attendance, add a player or end the night. When no raid night is going you can start one for any raid.
 - **History**: every past raid night for the raid. Click one to see who was there, add a player, or delete it. Shift-click a player to take them off that night.
-- **Guild sync**: which guild ranks share attendance, and who has been heard from.
+- **Guild sync**: which guild ranks share attendance, who has been heard from, and Sync now for the guild master.
 - **Settings**: the loot rule, how raid nights are recorded and the minimap button.
 
 While in a raid, hovering a player shows their count for that raid on their tooltip. The search box filters players by name.

@@ -1181,6 +1181,21 @@ local syncCheck = Check("SHAttendanceSyncCheck", "Share raid nights with my guil
 	if on and S.SyncNow then S.SyncNow() end
 	S.UIChanged()
 end)
+local forceButton = Button("SHAttendanceForceSync", "Sync now", 262, -30, 98, function()
+	local ok, msg = S.ForceSync()
+	S.Print(msg)
+end)
+forceButton:SetScript("OnEnter", function()
+	GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Sync now")
+	GameTooltip:AddLine("Guild master only.", 1, .82, 0)
+	GameTooltip:AddLine("Sends your settings and every raid night to everyone", 1, 1, 1)
+	GameTooltip:AddLine("online, and has them send back anything only they have.", 1, 1, 1)
+	GameTooltip:AddLine("Sharing also happens by itself; use this if someone", .7, .7, .7)
+	GameTooltip:AddLine("didn't update.", .7, .7, .7)
+	GameTooltip:Show()
+end)
+forceButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 local guildNote = Note("", 24, -56, 336)
 local activityNote = Note("", 24, -72, 336)
 
@@ -1216,6 +1231,7 @@ end
 local function RefreshSync()
 	syncCheck:SetChecked(S.SharingOn() and 1 or nil)
 	if S.SettingsLocked() then syncCheck:Disable() else syncCheck:Enable() end
+	if S.IsGuildMaster() and S.SyncActive() then forceButton:Enable() else forceButton:Disable() end
 	fileCheck:SetChecked(S.db.fileSync and 1 or nil)
 	if not S.FileSyncAvailable() then
 		fileNote:SetText(RED .. "Needs SuperWoW.|r Without it each account only sees its own records.")

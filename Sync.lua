@@ -20,6 +20,8 @@
 --      master can send newer settings to someone who missed them.
 --   P  /shatt ping: everyone with the addon answers with
 --   Q  their version, rank and whether they are sharing.
+--   F  the guild master pressed Sync now: everyone sends their summary back,
+--      so anything only they have reaches the rest of the guild.
 --
 -- Two records of the same raid night (from two officers) become one: the
 -- earliest start time is kept and everyone either of them saw is present.
@@ -514,7 +516,15 @@ S.On("CHAT_MSG_ADDON", function(prefix)
 	stats.used = stats.used + 1
 	S.syncPeers[sender] = time()
 
-	if kind == "S" then
+	if kind == "F" then
+		-- only the guild master can ask everyone to send
+		if rank == 0 then
+			S.After(1 + math.random() * 9, function()
+				answeredSummary = {}
+				S.SendSummary()
+			end)
+		end
+	elseif kind == "S" then
 		OnSummary(sender, parts)
 	elseif kind == "R" then
 		if parts[2] and parts[3] then claimed[parts[2] .. "|" .. parts[3]] = GetTime() end
@@ -575,6 +585,27 @@ S.AddTick(function(elapsed)
 		S.SendSummary()
 	end
 end)
+
+-- Guild master only: send the settings and every raid night to everyone online,
+-- then ask everyone to send back anything only they have.
+local lastForce = -1000
+function S.ForceSync()
+	if not S.IsGuildMaster() then return nil, "Only the guild master can do this." end
+	if not S.SyncActive() then return nil, "Guild sharing is off." end
+	local wait = 120 - (GetTime() - lastForce)
+	if wait > 0 then return nil, "Just sent. Try again in " .. math.ceil(wait) .. " seconds." end
+	if table.getn(queue) > 20 then return nil, "Still sending. Try again in a moment." end
+	lastForce = GetTime()
+	AskRoster()
+	SendSettings()
+	local before = table.getn(queue)
+	local raids = S.RaidNames()
+	for i = 1, table.getn(raids) do QueueRaid(raids[i]) end
+	S.SendSummary()
+	Queue("F")
+	local n = table.getn(queue) - before
+	return true, "Sending everything to the guild: " .. n .. " messages, about " .. math.ceil(n * SEND_EVERY) .. " seconds."
+end
 
 function S.SyncPing()
 	if not IsInGuild or not IsInGuild() or not SendAddonMessage then
