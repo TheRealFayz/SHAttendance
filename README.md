@@ -1,5 +1,8 @@
 # SHAttendance
 
+> [!WARNING]
+> **End of life.** SHAttendance is no longer maintained. It has been merged into **[SHRaidOrganizer](https://github.com/TheRealFayz/SHRaidOrganizer)**, which now includes raid attendance tracking. Please use SHRaidOrganizer instead. This repository is kept for reference only.
+
 Raid attendance for OctoWoW and other 1.12 clients. It counts how many times each player has come to each raid, so you can limit loot to the players who show up. For example, 3 or more Blackwing Lairs to roll on the BWL trinkets.
 
 ## How the count works
