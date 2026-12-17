@@ -8,7 +8,7 @@ local S = SHAttendance
 
 S.MEDIA = "Interface\\AddOns\\SHAttendance\\Textures\\"
 S.TAG = "|cff66ccffSHAttendance|r: "
-S.VERSION = "1.1"
+S.VERSION = "1.2"
 
 -- the shared SH logo is tinted green here, to tell this addon apart from the others
 function S.Tint(tex)
@@ -261,3 +261,42 @@ SlashCmdList["SHATTENDANCE"] = function(msg)
 	local ok, err = pcall(Run, msg)
 	if not ok then S.Print("|cffff5555error|r " .. tostring(err)) end
 end
+
+-------------------------------------------------------------------------------
+-- End of life: SHAttendance has been merged into SHRaidOrganizer. Every login
+-- says so in chat and shows a popup with the link ready to copy.
+-------------------------------------------------------------------------------
+S.EOL_URL = "https://github.com/TheRealFayz/SHRaidOrganizer"
+
+StaticPopupDialogs["SHATTENDANCE_EOL"] = {
+	text = "|cff66ccffSHAttendance|r is no longer maintained.\n\nIt has been merged into |cff66ff66SHRaidOrganizer|r, which now tracks raid attendance. Please install SHRaidOrganizer and remove SHAttendance.\n\nPress Ctrl+C to copy the link:",
+	button1 = OKAY,
+	hasEditBox = 1,
+	maxLetters = 200,
+	OnShow = function()
+		local box = getglobal(this:GetName() .. "EditBox")
+		box:SetWidth(260)
+		box:SetText(S.EOL_URL)
+		box:SetFocus()
+		box:HighlightText()
+	end,
+	OnHide = function()
+		local box = getglobal(this:GetName() .. "EditBox")
+		box:SetText("")
+		box:SetWidth(130)
+	end,
+	EditBoxOnEnterPressed = function() this:GetParent():Hide() end,
+	EditBoxOnEscapePressed = function() this:GetParent():Hide() end,
+	timeout = 0,
+	whileDead = 1,
+	hideOnEscape = 1,
+}
+
+function S.ShowEOL()
+	S.Print("|cffff5555This addon is no longer maintained.|r It has been merged into |cff66ff66SHRaidOrganizer|r. Please switch: " .. S.EOL_URL)
+	StaticPopup_Show("SHATTENDANCE_EOL")
+end
+
+S.On("PLAYER_LOGIN", function()
+	S.After(5, S.ShowEOL)
+end)
